@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Snake Game</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: white;
+            text-align: center;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 42px;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px #00ffcc;
+        }
+
+        .container {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-top: 20px;
+        }
+
+        .game-box {
+            position: relative;
+        }
+
+        canvas {
+            background: black;
+            border-radius: 10px;
+            box-shadow: 0 0 15px #00ffcc;
+        }
+
+        /* overlay */
+        #overlay {
+            position: absolute;
+            width: 400px;
+            height: 400px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #startBtn {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 26px;
+            padding: 15px 30px;
+            background: #00ffcc;
+            border-radius: 10px;
+            cursor: pointer;
+            letter-spacing: 1px;
+            box-shadow: 0 0 10px #00ffcc;
+        }
+
+        /* SCORE */
+        .score-box {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 20px;
+            letter-spacing: 2px;
+            margin-top: 10px;
+        }
+
+        #score {
+            font-size: 26px;
+            color: #00ffcc;
+            text-shadow: 0 0 5px #00ffcc,0 0 10px #00ffcc,0 0 20px #00ffcc;
+        }
+
+        /* leaderboard */
+        #leaderboard {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        /* mỗi dòng */
+        #leaderboard li {
+            display: grid;
+            grid-template-columns: 40px 1fr 60px;
+            align-items: center;
+
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            padding: 4px 0;
+        }
+
+        /* cột */
+        .rank { text-align: center; }
+        .name { text-align: left; }
+        .score-lb { text-align: right; }
+
+        /* top 1 */
+        #leaderboard li:first-child {
+            color: gold;
+            text-shadow: 0 0 6px gold;
+        }
+
+        .leaderboard h2 {
+            font-family: 'Orbitron', sans-serif;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>🐍 Snake Game</h1>
+
+<div class="container">
+
+    <div class="game-box">
+
+        <div id="overlay">
+            <div id="startBtn">▶ START</div>
+        </div>
+
+        <canvas id="game" width="400" height="400"></canvas>
+
+        <p class="score-box">
+            SCORE: <span id="score">0</span>
+        </p>
+
+    </div>
+
+    <div class="leaderboard">
+        <h2>🏆 TOP 10</h2>
+        <ul id="leaderboard"></ul>
+    </div>
+
+</div>
+
+<script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const grid = 20;
+    let count = 0;
+
+    let snake, apple, score, gameOver, isRunning;
+    let canChangeDirection = true;
+
+    function initGame(){
+        snake = { x:160, y:160, dx:grid, dy:0, cells:[], maxCells:4 };
+        apple = { x:320, y:320 };
+        score = 0;
+        gameOver = false;
+        isRunning = false;
+        document.getElementById('score').innerText = score;
+    }
+
+    initGame();
+
+    function loop() {
+        if (!isRunning || gameOver) return;
+
+        requestAnimationFrame(loop);
+        if (++count < 6) return;
+
+        count = 0;
+        canChangeDirection = true;
+
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+
+        snake.x += snake.dx;
+        snake.y += snake.dy;
+
+        if (snake.x < 0 || snake.y < 0 ||
+            snake.x >= canvas.width || snake.y >= canvas.height) {
+            endGame();
+        }
+
+        snake.cells.unshift({x:snake.x, y:snake.y});
+        if (snake.cells.length > snake.maxCells) snake.cells.pop();
+
+        ctx.fillStyle = "red";
+        ctx.fillRect(apple.x, apple.y, grid-1, grid-1);
+
+        ctx.fillStyle = "#00ffcc";
+        snake.cells.forEach((cell, index) => {
+            ctx.fillRect(cell.x, cell.y, grid-1, grid-1);
+
+            if (cell.x === apple.x && cell.y === apple.y) {
+                snake.maxCells++;
+                score++;
+                document.getElementById("score").innerText = score;
+
+                apple.x = Math.floor(Math.random()*20)*grid;
+                apple.y = Math.floor(Math.random()*20)*grid;
+            }
+
+            for (let i = index + 1; i < snake.cells.length; i++) {
+                if (cell.x === snake.cells[i].x && cell.y === snake.cells[i].y) {
+                    endGame();
+                }
+            }
+        });
+    }
+
+    function startGame(){
+        initGame();
+        isRunning = true;
+        document.getElementById("overlay").style.display = "none";
+        requestAnimationFrame(loop);
+    }
+
+    document.getElementById("startBtn").onclick = startGame;
+
+    function endGame(){
+        gameOver = true;
+
+        let name = prompt("Nhập tên:");
+        fetch("http://localhost:3000/score", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ name: name || "Player", score })
+        }).then(loadLeaderboard);
+
+        alert("Game Over! Điểm: " + score);
+
+        document.getElementById("overlay").style.display = "flex";
+        document.getElementById("startBtn").innerText = "🔄 RESTART";
+        isRunning = false;
+    }
+
+    document.addEventListener("keydown", e => {
+        if (!isRunning || !canChangeDirection) return;
+
+        if (e.key==="ArrowLeft" && snake.dx===0){
+            snake.dx=-grid; snake.dy=0;
+            canChangeDirection = false;
+        }
+        else if (e.key==="ArrowUp" && snake.dy===0){
+            snake.dy=-grid; snake.dx=0;
+            canChangeDirection = false;
+        }
+        else if (e.key==="ArrowRight" && snake.dx===0){
+            snake.dx=grid; snake.dy=0;
+            canChangeDirection = false;
+        }
+        else if (e.key==="ArrowDown" && snake.dy===0){
+            snake.dy=grid; snake.dx=0;
+            canChangeDirection = false;
+        }
+    });
+
+    /* ICON */
+    function getIcon(index){
+        if(index===0) return "🥇";
+        if(index===1) return "🥈";
+        if(index===2) return "🥉";
+        return index+1;
+    }
+
+    /* LOAD */
+    function loadLeaderboard(){
+        fetch("http://localhost:3000/scores")
+        .then(res=>res.json())
+        .then(data=>{
+            let list=document.getElementById("leaderboard");
+            list.innerHTML="";
+
+            data.slice(0,10).forEach((item,index)=>{
+                let li=document.createElement("li");
+
+                li.innerHTML = `
+                    <span class="rank">${getIcon(index)}</span>
+                    <span class="name">${item.name}</span>
+                    <span class="score-lb">${item.score}</span>
+                `;
+
+                list.appendChild(li);
+            });
+        });
+    }
+
+    loadLeaderboard();
+</script>
+
+</body>
+</html>
